@@ -721,3 +721,53 @@ class TestListsAddGet:
             legacy_lists.lists_add().GET(user_key, list_type_plural)
 
         assert render_mock.call_args.kwargs["community"] is community
+
+
+class TestBibtexExport:
+    def test_entries_are_valid_bibtex(self, render_template):
+        """Covers what citation tools need (`name = {value}`, single commas, no HTML entities) and that `@Author` entries are the list's own authors."""
+        obrien = SimpleNamespace(key="/authors/OL1A", name="Flann O'Brien", birth_date="1911", death_date="1966")
+        smith = SimpleNamespace(key="/authors/OL2A", name="Smith & Co", birth_date=None, death_date="1862")
+        edition = SimpleNamespace(
+            key="/books/OL1M",
+            title="At Swim-Two-Birds",
+            works=[],
+            get_authors=lambda: [obrien, smith],
+            publishers=["Longmans"],
+            get_publish_year=lambda: 1939,
+            publish_places=["London"],
+        )
+        work = SimpleNamespace(
+            key="/works/OL1W",
+            title="The Third Policeman",
+            works=[],
+            get_authors=lambda: [obrien],
+            publishers=[],
+            first_publish_year=1967,
+        )
+
+        output = render_template("lists/export_as_bibtex", None, [edition], [work], [obrien, smith])
+
+        assert [line.strip() for line in output.splitlines() if line.strip()] == [
+            "@Book{OL1M,",
+            "title = {At Swim-Two-Birds},",
+            r"author = {Flann O'Brien and Smith \& Co},",
+            "publisher = {Longmans},",
+            "year = {1939},",
+            "place = {London},",
+            "}",
+            "@Work{OL1W,",
+            "title = {The Third Policeman},",
+            "author = {Flann O'Brien},",
+            "first_publish_year = {1967}",
+            "}",
+            "@Author{OL1A,",
+            "name = {Flann O'Brien},",
+            "birth_date = {1911},",
+            "death_date = {1966},",
+            "}",
+            "@Author{OL2A,",
+            r"name = {Smith \& Co},",
+            "death_date = {1862},",
+            "}",
+        ]
